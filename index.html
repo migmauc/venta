@@ -36,6 +36,12 @@ dialog .tira img[alt$="(foto real)"]{object-fit:contain;background:#f0f0f0}
 #mpCuotas{display:flex;flex-wrap:wrap;gap:6px}#mpOpc small{display:block;margin-top:8px;font-weight:500}
 #mpVer:focus-visible,#mpCuotas button:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
 .cuerpo p.cuota{display:block;font-size:.8rem;font-weight:700;color:#0b2e59}
+.pago{background:#0b2e59;color:#fff;padding:16px 18px}
+.pago .grande{font-size:1.7rem;font-weight:800;font-stretch:90%;line-height:1.1;margin-bottom:4px}
+.pago p{font-weight:600}.pago small{display:block;margin-top:10px;font-weight:500;font-size:.72rem;opacity:.85}
+.pago #mpVer{background:#ffd43b;border-color:#ffd43b;color:#111;font-weight:800}
+.pago #mpCuotas button{border-color:#fff}.pago #mpCuotas [aria-pressed=true]{background:#ffd43b;border-color:#ffd43b;color:#111}
+.pago #mpVer:focus-visible,.pago #mpCuotas button:focus-visible{outline-color:#fff}
 </style>
 </head>
 <body>
@@ -43,12 +49,15 @@ dialog .tira img[alt$="(foto real)"]{object-fit:contain;background:#f0f0f0}
   <h1>Vendo mis cosas</h1>
   <p class="intro">Soy Miguel. Todo es de uso adulto y bien cuidado. Puedes venir a mi casa en San Miguel a probar lo que te interese antes de comprar: escríbeme por WhatsApp y coordinamos.</p>
   <div class="pago">
-    <p>Acepto Mercado Pago: puedes pagar en cuotas. El porcentaje extra lo paga quien compra.</p>
+    <p class="grande">Paga hasta en 12 cuotas</p>
+    <p>Con tarjeta de crédito, por Mercado Pago. El porcentaje extra lo paga quien compra.</p>
     <button type="button" id="mpVer" aria-pressed="false">Voy a pagar con Mercado Pago: ver cuánto queda</button>
     <div id="mpOpc" hidden>
       <div id="mpCuotas" role="group" aria-label="Número de cuotas"></div>
-      <small>Los precios ya incluyen la comisión. Las cuotas no consideran el interés que cobre tu banco.</small>
+    
+      
     </div>
+    <small>*Cuotas con Mercado Pago, comisión incluida. El interés lo define tu banco.</small>
   </div>
   <nav id="filtros" aria-label="Categorías"></nav>
 </header>
@@ -145,6 +154,7 @@ function pintar(cat){
         const c = el("div",{className:"cuerpo"},
       el("h2",{textContent:p.nombre}));
     foto.append(el("p",{className:p.precio==null?"precio sin":"precio",textContent:p.precio==null?"Precio por confirmar":clp(mp?conMP(p.precio):p.precio)}));
+    if(!mp && p.precio!=null && p.estado!=="vendido") c.append(el("p",{className:"cuota",textContent:"o 12 cuotas de "+clp(Math.ceil(conMP(p.precio)/12))+" + interés*"}));
     if(mp && p.precio!=null) c.append(el("p",{className:"cuota",textContent:cuotas===1?"Con Mercado Pago, 1 pago":cuotas+" cuotas de "+clp(Math.ceil(conMP(p.precio)/cuotas))}));
     if(p.detalle) c.append(el("p",{className:"mut",textContent:p.detalle}));
     if(p.sinCaja) c.append(el("p",{textContent:"Sin caja."}));

@@ -43,6 +43,13 @@ dialog .tira img[alt$="(foto real)"]{object-fit:contain;background:#f0f0f0}
 .pago .tarjetas img{height:16px;width:auto}.pago .tarjetas .c1{height:28px}.pago .tarjetas .c2{height:24px}.pago .tarjetas .c3{height:18px}
 .pago small{font-size:.7rem;color:#7a808c;align-self:end;padding-top:12px;text-align:right;max-width:220px}
 @media(max-width:640px){.pago{grid-template-columns:1fr;padding:18px 16px;gap:12px;justify-items:center;text-align:center}.pago .mplogo{height:40px}#mpVer,#mpOpc{justify-self:stretch}.pago .tarjetas{grid-column:auto;justify-self:stretch;justify-content:center}.pago small{text-align:center;padding-top:0;max-width:none}}
+.foto .flecha{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:32px;height:32px;padding:0 0 3px;border:0;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 1px 5px rgba(0,0,0,.25);color:#111;font:700 1.35rem/1 Archivo,sans-serif;cursor:pointer}
+.foto .flecha.ant{left:6px}.foto .flecha.sig{right:6px}
+.foto .flecha:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+.foto .cont{position:absolute;top:8px;right:8px;z-index:2;padding:3px 9px;border-radius:99px;background:rgba(17,17,17,.75);color:#fff;font-size:.72rem;font-weight:700}
+.foto .ref[hidden]{display:none}
+dialog .foto .cont{top:auto;bottom:10px}
+.foto .tira img[alt$="(foto real)"]{object-fit:contain;background:#f0f0f0}
 </style>
 </head>
 <body>
@@ -119,6 +126,22 @@ function el(tag, props, ...hijos){
   e.append(...hijos); return e;
 }
 const ficha = document.getElementById("ficha");
+// flechas y contador en las fotos (solo si hay más de una)
+function flechas(foto){
+  const tira = foto.querySelector(".tira");
+  if(!tira || tira.children.length<2) return;
+  const total = tira.children.length;
+  const actual = () => Math.round(tira.scrollLeft/(tira.clientWidth||1));
+  const cont = el("span",{className:"cont",textContent:"1/"+total});
+  const flecha = (paso, clase, signo, texto) => el("button",{type:"button",className:"flecha "+clase,textContent:signo,ariaLabel:texto,
+    onclick:e=>{ e.stopPropagation(); tira.scrollTo({left:((actual()+paso+total)%total)*tira.clientWidth,behavior:"smooth"}); }});
+  tira.addEventListener("scroll",()=>{
+    const n = actual(), ref = foto.querySelector(".ref");
+    cont.textContent = (n+1)+"/"+total;
+    if(ref) ref.hidden = n!==0;
+  });
+  foto.append(cont, flecha(-1,"ant","‹","Foto anterior"), flecha(1,"sig","›","Foto siguiente"));
+}
 function abrir(a){
   const copia = a.cloneNode(true), h = copia.querySelector("h2");
   h.textContent = h.textContent;
@@ -138,8 +161,12 @@ function abrir(a){
     tira.onscroll = marcar; marcar();
     copia.querySelector(".foto").after(minis);
   }
+  copia.querySelectorAll(".flecha,.cont").forEach(x=>x.remove());
+  flechas(copia.querySelector(".foto"));
   ficha.replaceChildren(el("button",{type:"button",className:"cerrar",textContent:"Cerrar",onclick:()=>ficha.close()}), copia);
   ficha.showModal();
+  const origen = a.querySelector(".tira");
+  if(origen && tira) tira.scrollLeft = Math.round(origen.scrollLeft/(origen.clientWidth||1))*tira.clientWidth;
 }
 ficha.onclick = e => { if(e.target===ficha) ficha.close(); };
 function pintar(cat){
@@ -166,6 +193,7 @@ function pintar(cat){
         href:"https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(msg)}));
     }
     const a = el("article",{className:p.estado==="vendido"?"vendido":""}, foto, c);
+    flechas(foto);
     const titulo = c.querySelector("h2");
     titulo.replaceChildren(el("button",{type:"button",textContent:p.nombre}));
     foto.onclick = titulo.onclick = () => abrir(a);

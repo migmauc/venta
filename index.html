@@ -30,14 +30,26 @@ dialog .btn{font-size:0;padding:13px}dialog .btn:after{content:"Preguntar por Wh
 .tira img[alt$="(foto referencial)"]{object-fit:contain}
 dialog .tira img[alt$="(foto real)"]{object-fit:contain;background:#f0f0f0}
 .foto .tira img[alt$="(foto referencial)"]{box-sizing:border-box;padding:26px 6px 32px}
-.pago{display:inline-block;margin-top:10px;padding:8px 14px;border-radius:10px;background:#e8f4fd;color:#0b2e59;font-weight:700;font-size:.85rem}
+.pago{margin-top:10px;padding:10px 14px;border-radius:12px;background:#e8f4fd;color:#0b2e59;font-weight:700;font-size:.85rem;max-width:560px}
+#mpVer,#mpCuotas button{font:inherit;cursor:pointer;border:1.5px solid #0b2e59;border-radius:99px;background:#fff;color:#0b2e59;padding:7px 13px;margin-top:8px}
+#mpVer[aria-pressed=true],#mpCuotas [aria-pressed=true]{background:#0b2e59;color:#fff}
+#mpCuotas{display:flex;flex-wrap:wrap;gap:6px}#mpOpc small{display:block;margin-top:8px;font-weight:500}
+#mpVer:focus-visible,#mpCuotas button:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+.cuerpo p.cuota{display:block;font-size:.8rem;font-weight:700;color:#0b2e59}
 </style>
 </head>
 <body>
 <header>
   <h1>Vendo mis cosas</h1>
   <p class="intro">Soy Miguel. Todo es de uso adulto y bien cuidado. Puedes venir a mi casa en San Miguel a probar lo que te interese antes de comprar: escríbeme por WhatsApp y coordinamos.</p>
-  <p class="pago">Acepto Mercado Pago: puedes pagar en cuotas. El porcentaje extra lo paga quien compra.</p>
+  <div class="pago">
+    <p>Acepto Mercado Pago: puedes pagar en cuotas. El porcentaje extra lo paga quien compra.</p>
+    <button type="button" id="mpVer" aria-pressed="false">Voy a pagar con Mercado Pago: ver cuánto queda</button>
+    <div id="mpOpc" hidden>
+      <div id="mpCuotas" role="group" aria-label="Número de cuotas"></div>
+      <small>Los precios ya incluyen la comisión. Las cuotas no consideran el interés que cobre tu banco.</small>
+    </div>
+  </div>
   <nav id="filtros" aria-label="Categorías"></nav>
 </header>
 <main id="lista"></main>
@@ -88,6 +100,10 @@ const PRODUCTOS = [
 
 const lista = document.getElementById("lista"), filtros = document.getElementById("filtros");
 const clp = n => "$" + n.toLocaleString("es-CL");
+// Mercado Pago: comisión normal de Link de pago al instante (3,19% + IVA)
+const TASA_MP = 0.0319 * 1.19;
+const conMP = n => Math.ceil(n / (1 - TASA_MP) / 100) * 100;
+let mp = false, cuotas = 1, catActual = "Todo";
 function el(tag, props, ...hijos){
   const e = Object.assign(document.createElement(tag), props);
   e.append(...hijos); return e;
@@ -117,6 +133,7 @@ function abrir(a){
 }
 ficha.onclick = e => { if(e.target===ficha) ficha.close(); };
 function pintar(cat){
+  catActual = cat;
   lista.replaceChildren(...PRODUCTOS.filter(p => cat==="Todo" || p.cat===cat).map(p => {
     const foto = el("div",{className:"foto"});
     const imgs = [p.oficial, ...p.fotos].filter(Boolean);
@@ -127,12 +144,13 @@ function pintar(cat){
     if(p.estado!=="disponible") foto.append(el("span",{className:"badge",textContent:p.estado.toUpperCase()}));
         const c = el("div",{className:"cuerpo"},
       el("h2",{textContent:p.nombre}));
-    foto.append(el("p",{className:p.precio==null?"precio sin":"precio",textContent:p.precio==null?"Precio por confirmar":clp(p.precio)}));
+    foto.append(el("p",{className:p.precio==null?"precio sin":"precio",textContent:p.precio==null?"Precio por confirmar":clp(mp?conMP(p.precio):p.precio)}));
+    if(mp && p.precio!=null) c.append(el("p",{className:"cuota",textContent:cuotas===1?"Con Mercado Pago, 1 pago":cuotas+" cuotas de "+clp(Math.ceil(conMP(p.precio)/cuotas))}));
     if(p.detalle) c.append(el("p",{className:"mut",textContent:p.detalle}));
     if(p.sinCaja) c.append(el("p",{textContent:"Sin caja."}));
     if(p.incluye.length) c.append(el("p",{textContent:"Incluye:"}), el("ul",{}, ...p.incluye.map(t=>el("li",{textContent:t}))));
     if(p.estado!=="vendido"){
-      const msg = "Hola Miguel, me interesa: " + p.nombre + (p.precio==null?"":" ("+clp(p.precio)+")");
+      const msg = "Hola Miguel, me interesa: " + p.nombre + (p.precio==null?"":" ("+clp(mp?conMP(p.precio):p.precio)+(mp?" con Mercado Pago"+(cuotas>1?" en "+cuotas+" cuotas":""):"")+")");
       c.append(el("a",{className:"btn",textContent:"Preguntar por WhatsApp",target:"_blank",rel:"noopener",
         href:"https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(msg)}));
     }
@@ -146,6 +164,15 @@ function pintar(cat){
 }
 ["Todo", ...new Set(PRODUCTOS.map(p=>p.cat))].forEach(c=>
   filtros.append(el("button",{type:"button",textContent:c,onclick:()=>pintar(c)})));
+[1,3,6,12].forEach(n=>mpCuotas.append(el("button",{type:"button",textContent:n===1?"1 pago":n+" cuotas",onclick:()=>{cuotas=n;pintarMP();}})));
+function pintarMP(){
+  mpVer.setAttribute("aria-pressed", mp);
+  mpVer.textContent = mp ? "Volver a los precios sin Mercado Pago" : "Voy a pagar con Mercado Pago: ver cuánto queda";
+  mpOpc.hidden = !mp;
+  [...mpCuotas.children].forEach((b,i)=>b.setAttribute("aria-pressed", [1,3,6,12][i]===cuotas));
+  pintar(catActual);
+}
+mpVer.onclick = () => { mp = !mp; pintarMP(); };
 pintar("Todo");
 </script>
 </body>
